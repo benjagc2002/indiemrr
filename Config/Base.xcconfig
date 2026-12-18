@@ -1,0 +1,6 @@
+// Default signing for clean checkouts (ad-hoc, no Apple Developer Team required).
+// Copy Local.xcconfig.example to Local.xcconfig to configure your own DEVELOPMENT_TEAM.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+
+#include? "../Local.xcconfig"

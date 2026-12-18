@@ -1,0 +1,9 @@
+// Copy this file to Local.xcconfig (gitignored) and set your Apple Developer Team ID
+// to build and sign IndieMRR and its WidgetKit desktop widgets with automatic signing.
+//
+// Without Local.xcconfig, IndieMRR builds with ad-hoc signing (`CODE_SIGN_IDENTITY = -`).
+// Ad-hoc builds run the menu bar app and unit tests locally, though macOS WidgetKit
+// may require a signed Team ID for desktop widgets to appear in the widget gallery.
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_IDENTITY = Apple Development
