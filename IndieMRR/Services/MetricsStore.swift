@@ -1,0 +1,284 @@
+import AppKit
+import Foundation
+import Observation
+import os
+import WidgetKit
+
+@Observable
+@MainActor
+final class MetricsStore {
+    private static let logger = Logger(subsystem: "io.github.benjagc2002.indiemrr", category: "store")
+    private static let refreshIntervalSeconds: TimeInterval = 30 * 60 // 30 minutes
+    private static let popoverThrottleSeconds: TimeInterval = 60
+
+    private enum DefaultsKey {
+        static let appearanceMode = "indiemrr.appearanceMode"
+    }
+
+    private let keychain: any APIKeyStoring
+    private let client: RevenueCatClient
+    private let historyStore: MRRHistoryStore
+    private let snapshotStore: SnapshotStore
+    private let defaults: UserDefaults
+    private let startBackgroundTimers: Bool
+
+    private var pollingTask: Task<Void, Never>?
+    private var wakeObserverTask: Task<Void, Never>?
+    private var lastRefreshAttempt: Date?
+
+    let isDemoMode: Bool
+
+    var snapshot: WidgetSnapshot
+    var keys: [RevenueCatKeyEntry] = []
+    var isLoading: Bool = false
+    var errorMessage: String?
+
+    var appearanceMode: AppearanceMode {
+        didSet {
+            defaults.set(appearanceMode.rawValue, forKey: DefaultsKey.appearanceMode)
+            snapshot.appearanceMode = appearanceMode
+            if !isDemoMode {
+                persistSnapshotAndReloadWidgets()
+            }
+        }
+    }
+
+    var menuBarTitle: String? {
+        guard snapshot.isConfigured else { return nil }
+        return CurrencyFormatter.formatCompactCurrency(
+            snapshot.totalMRR,
+            symbol: snapshot.currencySymbol
+        )
+    }
+
+    init(
+        keychain: any APIKeyStoring = KeychainStore(),
+        client: RevenueCatClient = RevenueCatClient(),
+        historyStore: MRRHistoryStore = MRRHistoryStore(),
+        snapshotStore: SnapshotStore = SnapshotStore(),
+        defaults: UserDefaults = .standard,
+        isDemoMode: Bool = DemoData.isDemoLaunch(),
+        startBackgroundTimers: Bool = true
+    ) {
+        self.keychain = keychain
+        self.client = client
+        self.historyStore = historyStore
+        self.snapshotStore = snapshotStore
+        self.defaults = defaults
+        self.isDemoMode = isDemoMode
+        self.startBackgroundTimers = startBackgroundTimers
+
+        let savedAppearance = defaults.string(forKey: DefaultsKey.appearanceMode)
+            .flatMap(AppearanceMode.init(rawValue:)) ?? .automatic
+        self.appearanceMode = savedAppearance
+
+        if isDemoMode {
+            self.snapshot = DemoData.snapshot(appearanceMode: savedAppearance)
+        } else {
+            if var cached = snapshotStore.load() {
+                cached.appearanceMode = savedAppearance
+                self.snapshot = cached
+            } else {
+                self.snapshot = .unconfigured(appearanceMode: savedAppearance)
+            }
+            bootstrapLiveMode()
+        }
+    }
+
+    func stop() {
+        pollingTask?.cancel()
+        pollingTask = nil
+        wakeObserverTask?.cancel()
+        wakeObserverTask = nil
+    }
+
+    func testKey(_ secretKey: String) async throws -> [RevenueCatProject] {
+        try await client.testKey(secretKey)
+    }
+
+    func addKey(label: String, secretKey: String) throws {
+        guard !isDemoMode else { return }
+        let entry = RevenueCatKeyEntry(label: label, secretKey: secretKey)
+        guard entry.isValidFormat else {
+            throw RevenueCatError.invalidKeyFormat
+        }
+
+        var updated = keys
+        if let existingIndex = updated.firstIndex(where: { $0.trimmedSecretKey == entry.trimmedSecretKey }) {
+            updated[existingIndex].label = entry.label
+        } else {
+            updated.append(entry)
+        }
+
+        try keychain.save(updated)
+        keys = updated
+        errorMessage = nil
+
+        restartPolling()
+        Task {
+            await refresh(force: true)
+        }
+    }
+
+    func removeKey(id: UUID) throws {
+        guard !isDemoMode else { return }
+        let updated = keys.filter { $0.id != id }
+        try keychain.save(updated)
+        keys = updated
+
+        if updated.isEmpty {
+            pollingTask?.cancel()
+            pollingTask = nil
+            errorMessage = nil
+            snapshot = .unconfigured(appearanceMode: appearanceMode)
+            persistSnapshotAndReloadWidgets()
+        } else {
+            Task {
+                await refresh(force: true)
+            }
+        }
+    }
+
+    func refreshIfNeededOnPopoverOpen() {
+        guard !isDemoMode, !keys.isEmpty, !isLoading else { return }
+        if let lastAttempt = lastRefreshAttempt,
+           Date().timeIntervalSince(lastAttempt) < Self.popoverThrottleSeconds
+        {
+            return
+        }
+        Task {
+            await refresh(force: false)
+        }
+    }
+
+    func refresh(force: Bool = true) async {
+        if isDemoMode {
+            snapshot = DemoData.snapshot(appearanceMode: appearanceMode)
+            errorMessage = nil
+            return
+        }
+
+        guard !isLoading else { return }
+
+        let loadedKeys: [RevenueCatKeyEntry]
+        do {
+            loadedKeys = try keychain.load()
+            keys = loadedKeys
+        } catch {
+            Self.logger.error("Failed to read Keychain keys: \(error.localizedDescription, privacy: .public)")
+            errorMessage = error.localizedDescription
+            return
+        }
+
+        guard !loadedKeys.isEmpty else {
+            snapshot = .unconfigured(appearanceMode: appearanceMode)
+            errorMessage = nil
+            persistSnapshotAndReloadWidgets()
+            return
+        }
+
+        if !force,
+           let lastUpdated = snapshot.lastUpdated,
+           Date().timeIntervalSince(lastUpdated) < Self.refreshIntervalSeconds
+        {
+            return
+        }
+
+        lastRefreshAttempt = Date()
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            let now = Date()
+            let projectMetrics = try await client.fetchAllProjectMetrics(keys: loadedKeys)
+            let updatedHistory: MRRHistoryData
+            do {
+                updatedHistory = try historyStore.record(projects: projectMetrics, on: now)
+            } catch {
+                Self.logger.error("Failed to persist MRR history: \(error.localizedDescription, privacy: .public)")
+                updatedHistory = historyStore.load()
+            }
+
+            let nextSnapshot = MetricsAggregator.aggregate(
+                projects: projectMetrics,
+                history: updatedHistory,
+                appearanceMode: appearanceMode,
+                asOf: now,
+                lastError: nil
+            )
+
+            snapshot = nextSnapshot
+            errorMessage = nil
+            persistSnapshotAndReloadWidgets()
+        } catch {
+            Self.logger.error("RevenueCat refresh failed: \(error.localizedDescription, privacy: .public)")
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func bootstrapLiveMode() {
+        do {
+            keys = try keychain.load()
+        } catch {
+            Self.logger.error("Failed to load Keychain keys on launch: \(error.localizedDescription, privacy: .public)")
+            keys = []
+        }
+
+        if keys.isEmpty {
+            snapshot = .unconfigured(appearanceMode: appearanceMode)
+            persistSnapshotAndReloadWidgets()
+        }
+
+        guard startBackgroundTimers else { return }
+        startWakeObserver()
+
+        if !keys.isEmpty {
+            restartPolling()
+            Task {
+                await refresh(force: true)
+            }
+        }
+    }
+
+    private func restartPolling() {
+        guard startBackgroundTimers else { return }
+        pollingTask?.cancel()
+
+        pollingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(Self.refreshIntervalSeconds))
+                } catch {
+                    return
+                }
+                guard let self, !Task.isCancelled else { return }
+                await self.refresh(force: true)
+            }
+        }
+    }
+
+    private func startWakeObserver() {
+        wakeObserverTask?.cancel()
+        wakeObserverTask = Task { [weak self] in
+            let stream = NSWorkspace.shared.notificationCenter.notifications(
+                named: NSWorkspace.didWakeNotification
+            )
+            for await _ in stream {
+                guard !Task.isCancelled else { return }
+                // Give macOS networking a brief moment to reconnect after wake.
+                try? await Task.sleep(for: .seconds(4))
+                guard let self, !Task.isCancelled, !self.keys.isEmpty else { continue }
+                await self.refresh(force: true)
+            }
+        }
+    }
+
+    private func persistSnapshotAndReloadWidgets() {
+        do {
+            try snapshotStore.save(snapshot)
+        } catch {
+            Self.logger.error("Failed to write widget snapshot: \(error.localizedDescription, privacy: .public)")
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}
