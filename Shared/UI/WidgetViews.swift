@@ -35,11 +35,11 @@ struct DeltaPillView: View {
             .padding(.horizontal, compact ? 5.5 : 7)
             .padding(.vertical, compact ? 1.5 : 2.5)
             .background(
-                Capsule(style: .continuous)
+                Capsule(style: .circular)
                     .fill(style.background)
             )
             .overlay(
-                Capsule(style: .continuous)
+                Capsule(style: .circular)
                     .strokeBorder(style.border, lineWidth: 0.75)
             )
             .lineLimit(1)
@@ -62,11 +62,11 @@ struct StaleIndicatorBadge: View {
         .padding(.horizontal, compact ? 5 : 6.5)
         .padding(.vertical, compact ? 1.5 : 2)
         .background(
-            Capsule(style: .continuous)
+            Capsule(style: .circular)
                 .fill(style.background)
         )
         .overlay(
-            Capsule(style: .continuous)
+            Capsule(style: .circular)
                 .strokeBorder(style.border, lineWidth: 0.75)
         )
         .lineLimit(1)

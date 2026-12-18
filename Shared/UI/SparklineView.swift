@@ -24,13 +24,15 @@ struct SparklineView: View {
                     style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [3, 4])
                 )
             } else {
+                let insetX: CGFloat = 3
                 let insetTop: CGFloat = 4
                 let insetBottom: CGFloat = 4
+                let usableWidth = max(1, width - insetX * 2)
                 let usableHeight = max(1, height - insetTop - insetBottom)
-                let stepX = width / CGFloat(normalized.count - 1)
+                let stepX = usableWidth / CGFloat(normalized.count - 1)
 
                 let points: [CGPoint] = normalized.enumerated().map { index, value in
-                    let x = CGFloat(index) * stepX
+                    let x = insetX + CGFloat(index) * stepX
                     let y = insetTop + usableHeight * (1.0 - CGFloat(value))
                     return CGPoint(x: x, y: y)
                 }
@@ -73,7 +75,7 @@ struct SparklineView: View {
                         Circle()
                             .fill(strokeColor)
                             .frame(width: 5, height: 5)
-                            .position(x: max(2.5, min(width - 2.5, last.x)), y: last.y)
+                            .position(x: last.x, y: last.y)
                     }
                 }
             }
