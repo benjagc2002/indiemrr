@@ -1,6 +1,9 @@
 // Default signing for clean checkouts (ad-hoc, no Apple Developer Team required).
-// Copy Local.xcconfig.example to Local.xcconfig to configure your own DEVELOPMENT_TEAM.
+// Copy Local.xcconfig.example to Local.xcconfig to configure your own DEVELOPMENT_TEAM
+// and enable App Group entitlements for WidgetKit desktop widgets.
 CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = -
+INDIEMRR_APP_ENTITLEMENTS = IndieMRR/IndieMRR.adhoc.entitlements
+INDIEMRR_WIDGET_ENTITLEMENTS = IndieMRRWidgets/IndieMRRWidgets.adhoc.entitlements
 
 #include? "../Local.xcconfig"

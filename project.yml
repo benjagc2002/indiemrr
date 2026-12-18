@@ -37,7 +37,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.benjagc2002.indiemrr
         PRODUCT_NAME: IndieMRR
         INFOPLIST_FILE: IndieMRR/Info.plist
-        CODE_SIGN_ENTITLEMENTS: IndieMRR/IndieMRR.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(INDIEMRR_APP_ENTITLEMENTS)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
@@ -58,7 +58,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.benjagc2002.indiemrr.widgets
         PRODUCT_NAME: IndieMRRWidgets
         INFOPLIST_FILE: IndieMRRWidgets/Info.plist
-        CODE_SIGN_ENTITLEMENTS: IndieMRRWidgets/IndieMRRWidgets.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(INDIEMRR_WIDGET_ENTITLEMENTS)
         SKIP_INSTALL: YES
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
