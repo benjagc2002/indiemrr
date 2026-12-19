@@ -42,11 +42,20 @@ struct PopoverView: View {
                 footerView(palette: currentPalette, now: now)
             }
             .frame(width: 356)
-            .background(PanelBackgroundView(palette: currentPalette))
+            .background(popoverBackground(currentPalette))
             .environment(\.colorScheme, currentPalette.preferredColorScheme)
         }
         .onAppear {
             store.refreshIfNeededOnPopoverOpen()
+        }
+    }
+
+    @ViewBuilder
+    private func popoverBackground(_ palette: ThemePalette) -> some View {
+        if palette.resolved == .light {
+            Color.white
+        } else {
+            PanelBackgroundView(palette: palette)
         }
     }
 
@@ -114,85 +123,84 @@ struct PopoverView: View {
     @ViewBuilder
     private func metricsBodyView(palette: ThemePalette) -> some View {
         let snapshot = store.snapshot
-        let sparklineTone: MetricTone = {
-            if let delta = snapshot.delta30dPercent {
-                return delta >= 0 ? .positive : .negative
-            }
-            return .positive
-        }()
-        let sparklineColor = palette.pillStyle(for: sparklineTone).text
+        let light = palette.resolved == .light
+        let up = (snapshot.delta30dPercent ?? 0) >= 0
+        let dataGreen = light ? RingKind.mrr.neonOnLight : NubPalette.green
+        let dataRed = light ? Color(hex: 0xD92D20) : NubPalette.red
+        let unlit = light ? Color.black.opacity(0.12) : Color.white.opacity(0.15)
+        let track = light ? Color.black.opacity(0.10) : (palette.resolved == .glass ? Color.white.opacity(0.16) : NubPalette.ringTrack)
+        let symbol = snapshot.currencySymbol
 
-        VStack(alignment: .leading, spacing: 12) {
-            // Hero MRR: very big number + 30d delta + sparkline
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("MRR")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.secondaryText)
+        VStack(alignment: .leading, spacing: 14) {
+            // Hero: tile + goal ring, MRR in mono, ten-dot goal bar.
+            VStack(spacing: 0) {
+                MRRBadge(
+                    fraction: snapshot.goalFraction,
+                    ringSide: 84, tileSide: 60, ringWidth: 4, symbolSize: 28,
+                    track: track, ringColor: dataGreen
+                )
+                .padding(.bottom, 8)
 
-                    Spacer(minLength: 4)
-
-                    if let delta = snapshot.delta30dPercent {
-                        DeltaPillView(percent: delta, palette: palette, compact: false)
-                        Text("vs 30d")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(palette.tertiaryText)
-                    }
-                }
-
-                Text(CurrencyFormatter.formatWholeCurrency(snapshot.totalMRR, symbol: snapshot.currencySymbol))
-                    .font(.system(size: 58, weight: .bold))
-                    .tracking(-1.5)
+                Text(CurrencyFormatter.formatWholeCurrency(snapshot.totalMRR, symbol: symbol))
+                    .font(.system(size: 40, weight: .semibold, design: .monospaced))
+                    .tracking(-2)
                     .monospacedDigit()
                     .foregroundStyle(palette.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
 
+                Text("MRR")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(palette.tertiaryText)
+                    .padding(.top, 1)
+
+                DotBar(fraction: snapshot.goalFraction, color: dataGreen, unlit: unlit, dot: 5, spacing: 3)
+                    .padding(.top, 9)
+
+                HStack(spacing: 6) {
+                    Text("Goal \(CurrencyFormatter.formatWholeCurrency(snapshot.effectiveGoal, symbol: symbol)) · \(GoalProgress.percent(value: snapshot.totalMRR, goal: snapshot.effectiveGoal))%")
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.tertiaryText)
+                    if let delta = snapshot.delta30dPercent {
+                        Text("\(CurrencyFormatter.formatDeltaPercent(delta)) vs 30d")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(up ? dataGreen : dataRed)
+                    }
+                }
+                .lineLimit(1)
+                .padding(.top, 8)
+
                 SparklineView(
                     values: snapshot.sparklineValues,
-                    strokeColor: sparklineColor,
+                    strokeColor: up ? dataGreen : dataRed,
                     emptyColor: palette.divider,
-                    lineWidth: 2.2,
-                    fillOpacity: palette.resolved == .light ? 0.22 : 0.42
+                    lineWidth: 1.6,
+                    fillOpacity: 0
                 )
-                .frame(height: 48)
+                .frame(height: 34)
+                .padding(.top, 10)
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 14)
-            .padding(.top, 12)
+            .padding(.top, 14)
 
-            // Neon rings: MRR goal, per-day revenue, trials
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(RingMetric.metrics(for: snapshot)) { metric in
-                    LabeledRing(
-                        metric: metric,
-                        palette: palette,
-                        diameter: 60,
-                        lineWidth: 4.5,
-                        valueSize: 17
-                    )
-                    .frame(maxWidth: .infinity)
-                }
+            // Secondary metrics: mono numbers, small grey SF labels.
+            let columns = [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)]
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                metricCell("person.2", "Active subs", CurrencyFormatter.formatCount(snapshot.activeSubscriptions), palette: palette)
+                metricCell("hourglass", "Trials", CurrencyFormatter.formatCount(snapshot.activeTrials), palette: palette)
+                metricCell("banknote", "Revenue 28d", CurrencyFormatter.formatCompactCurrency(snapshot.totalRevenue28d, symbol: symbol), palette: palette)
+                metricCell("person.badge.plus", "New customers", CurrencyFormatter.formatCount(snapshot.newCustomers), palette: palette)
             }
-            .padding(.horizontal, 14)
-
-            HStack(spacing: 0) {
-                Text("Goal \(CurrencyFormatter.formatWholeCurrency(snapshot.effectiveGoal, symbol: snapshot.currencySymbol)) · \(GoalProgress.percent(value: snapshot.totalMRR, goal: snapshot.effectiveGoal))%")
-                Spacer(minLength: 6)
-                Text("\(CurrencyFormatter.formatCount(snapshot.activeSubscriptions)) active · \(CurrencyFormatter.formatCount(snapshot.newCustomers)) new")
-            }
-            .font(.system(size: 10.5, weight: .medium))
-            .monospacedDigit()
-            .foregroundStyle(palette.tertiaryText)
-            .lineLimit(1)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 18)
 
             Rectangle()
                 .fill(palette.divider)
                 .frame(height: 1)
                 .padding(.horizontal, 14)
 
-            // Per-app funnel breakdown
-            VStack(alignment: .leading, spacing: 9) {
+            // Per-app breakdown: each app's share of the total MRR as ten dots.
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("Apps")
                         .font(.system(size: 11, weight: .semibold))
@@ -209,14 +217,15 @@ struct PopoverView: View {
                         .foregroundStyle(palette.secondaryText)
                         .padding(.vertical, 6)
                 } else {
-                    let maxMRR = max(snapshot.projects.map(\.mrr).max() ?? 1, 1)
-                    ForEach(Array(snapshot.projects.prefix(5).enumerated()), id: \.element.id) { index, project in
+                    let total = max(snapshot.projects.map(\.mrr).reduce(0, +), 1)
+                    ForEach(snapshot.projects.prefix(5)) { project in
                         projectRow(
                             project: project,
-                            ratio: project.mrr > 0 ? max(0.05, project.mrr / maxMRR) : 0,
-                            barColor: palette.projectBarColor(at: index),
-                            symbol: snapshot.currencySymbol,
-                            palette: palette
+                            share: project.mrr > 0 ? project.mrr / total : 0,
+                            symbol: symbol,
+                            palette: palette,
+                            lit: dataGreen,
+                            unlit: unlit
                         )
                     }
                 }
@@ -226,15 +235,36 @@ struct PopoverView: View {
         }
     }
 
+    private func metricCell(_ symbol: String, _ label: String, _ value: String, palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                .tracking(-0.6)
+                .monospacedDigit()
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 9.5, weight: .medium))
+                Text(label)
+                    .font(.system(size: 10.5, weight: .medium))
+            }
+            .foregroundStyle(palette.tertiaryText)
+            .lineLimit(1)
+        }
+    }
+
     @ViewBuilder
     private func projectRow(
         project: ProjectSnapshot,
-        ratio: Double,
-        barColor: Color,
+        share: Double,
         symbol: String,
-        palette: ThemePalette
+        palette: ThemePalette,
+        lit: Color,
+        unlit: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4.5) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text(project.name)
                     .font(.system(size: 12.5, weight: .semibold))
@@ -245,32 +275,20 @@ struct PopoverView: View {
                 Spacer(minLength: 4)
 
                 Text("\(CurrencyFormatter.formatCount(project.activeTrials)) · \(CurrencyFormatter.formatCount(project.activeSubscriptions))")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(palette.tertiaryText)
                     .lineLimit(1)
 
                 Text(CurrencyFormatter.formatCompactCurrency(project.mrr, symbol: symbol))
-                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(palette.primaryText)
                     .lineLimit(1)
                     .frame(minWidth: 50, alignment: .trailing)
             }
 
-            GeometryReader { proxy in
-                let clamped = min(max(ratio, 0), 1)
-                ZStack(alignment: .leading) {
-                    Capsule(style: .continuous)
-                        .fill(palette.barTrackBackground)
-                    if clamped > 0 {
-                        Capsule(style: .continuous)
-                            .fill(barColor)
-                            .frame(width: max(6, proxy.size.width * CGFloat(clamped)))
-                    }
-                }
-            }
-            .frame(height: 5.5)
+            DotBar(fraction: share, color: lit, unlit: unlit)
         }
     }
 

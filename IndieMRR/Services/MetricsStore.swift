@@ -16,6 +16,7 @@ final class MetricsStore {
         static let showEdgeTab = "indiemrr.showEdgeTab"
         static let goalAmount = "indiemrr.goalAmount"
         static let edgeSide = "indiemrr.edgeSide"
+        static let edgeTabPosition = "indiemrr.edgeTabPosition"
     }
 
     private let keychain: any APIKeyStoring
@@ -66,6 +67,11 @@ final class MetricsStore {
         didSet { defaults.set(edgeSide.rawValue, forKey: DefaultsKey.edgeSide) }
     }
 
+    /// Vertical position of the edge nub: 0 = top, 1 = bottom of the free height. Default 70 % down.
+    var edgeTabPosition: Double {
+        didSet { defaults.set(edgeTabPosition, forKey: DefaultsKey.edgeTabPosition) }
+    }
+
     var menuBarTitle: String? {
         guard snapshot.isConfigured else { return nil }
         return CurrencyFormatter.formatCompactCurrency(
@@ -102,6 +108,9 @@ final class MetricsStore {
         self.goalAmount = initialGoal
         self.edgeSide = defaults.string(forKey: DefaultsKey.edgeSide)
             .flatMap(EdgeSide.init(rawValue:)) ?? .right
+
+        self.edgeTabPosition = defaults.object(forKey: DefaultsKey.edgeTabPosition) as? Double
+            ?? EdgeNubMetrics.defaultVerticalPosition
 
         if isDemoMode {
             var demo = DemoData.snapshot(appearanceMode: savedAppearance)

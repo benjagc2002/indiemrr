@@ -90,7 +90,7 @@ enum SnapshotExporter {
             }
         }
 
-        // 3. Edge tab and hover bubble on a wallpaper-like backdrop (right edge, demo data).
+        // 3. Edge nub (collapsed/open) on a wallpaper-like backdrop (right edge, demo data).
         exportEdgeTab(snapshot: DemoData.snapshot(appearanceMode: .dark, referenceDate: now), to: output)
 
         // 4. Export empty & stale verification snapshots (dark) for visual QA.
@@ -140,14 +140,12 @@ enum SnapshotExporter {
         exit(0)
     }
 
-    /// Writes `edge-tab.png` (tab alone) and `edge-bubble.png` (hover bubble attached to the tab).
+    /// Writes the edge nub collapsed and open (right edge, plus a mirrored left-edge open), on a wallpaper-like backdrop.
     private static func exportEdgeTab(snapshot: WidgetSnapshot, to output: URL) {
-        let side = EdgeSide.right
-        let tabSize = EdgeTabLayout.tabSize
-        let bubbleHeight = EdgeTabLayout.bubbleHeight
-        let tailY = bubbleHeight / 2 // bubble is centered on the tab, so the tail tip hits its midpoint
+        let win = EdgeNubMetrics.windowSize
+        let scene = CGSize(width: win.width + 60, height: win.height + 40)
 
-        func wallpaper(_ size: CGSize) -> some View {
+        func wallpaper() -> some View {
             ZStack {
                 LinearGradient(
                     colors: [
@@ -160,54 +158,35 @@ enum SnapshotExporter {
                 )
                 RadialGradient(
                     colors: [Color(red: 0.47, green: 1.0, blue: 0.67).opacity(0.45), .clear],
-                    center: .bottomLeading,
-                    startRadius: 0,
-                    endRadius: size.width * 0.9
-                )
-                RadialGradient(
-                    colors: [Color(red: 0.59, green: 0.43, blue: 1.0).opacity(0.7), .clear],
-                    center: .topTrailing,
-                    startRadius: 0,
-                    endRadius: size.width * 0.8
+                    center: .bottomLeading, startRadius: 0, endRadius: scene.width * 0.9
                 )
             }
         }
 
-        // Tab alone, pinned to the right edge of a 220 × 440 slice of "screen".
-        let tabScene = CGSize(width: 220, height: 440)
-        let tabView = ZStack(alignment: .trailing) {
-            wallpaper(tabScene)
-            EdgeTabView(snapshot: snapshot, side: side)
-        }
-        .frame(width: tabScene.width, height: tabScene.height)
-        renderOffscreen(
-            view: tabView,
-            fixedSize: tabScene,
-            scheme: .dark,
-            backdrop: .black,
-            to: output.appendingPathComponent("edge-tab.png")
-        )
-
-        // Bubble to the left of the tab, tail pointing at the tab's center.
-        let bubbleScene = CGSize(
-            width: EdgeTabLayout.bubbleWidth + EdgeTabLayout.bubbleGap + tabSize.width + 40,
-            height: 440
-        )
-        let bubbleView = ZStack(alignment: .trailing) {
-            wallpaper(bubbleScene)
-            HStack(spacing: EdgeTabLayout.bubbleGap) {
-                EdgeBubbleView(snapshot: snapshot, side: side, tailY: tailY, height: bubbleHeight)
-                EdgeTabView(snapshot: snapshot, side: side)
+        func render(open: Double, side: EdgeSide, critical: Bool = false, file: String) {
+            let nub = NubScene(
+                open: open, hovering: open > 0.5, snapshot: snapshot, side: side,
+                critical: critical, reduceMotion: true, liveGlass: false
+            )
+            .frame(width: win.width, height: win.height)
+            let view = ZStack(alignment: side == .right ? .trailing : .leading) {
+                wallpaper()
+                nub
             }
+            .frame(width: scene.width, height: scene.height)
+            renderOffscreen(
+                view: view,
+                fixedSize: scene,
+                scheme: .dark,
+                backdrop: .black,
+                to: output.appendingPathComponent(file)
+            )
         }
-        .frame(width: bubbleScene.width, height: bubbleScene.height)
-        renderOffscreen(
-            view: bubbleView,
-            fixedSize: bubbleScene,
-            scheme: .dark,
-            backdrop: .black,
-            to: output.appendingPathComponent("edge-bubble.png")
-        )
+
+        render(open: 0, side: .right, file: "edge-nub-collapsed.png")
+        render(open: 0, side: .right, critical: true, file: "edge-nub-collapsed-critical.png")
+        render(open: 1, side: .right, file: "edge-nub-open.png")
+        render(open: 1, side: .left, file: "edge-nub-open-left.png")
     }
 
     private static func snapshotDirectoryArgument() -> String? {
