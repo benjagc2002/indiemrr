@@ -6,6 +6,7 @@ struct IndieMRRApp: App {
 
     init() {
         KeysImporter.runIfRequested()
+        HeadlessRefresh.runIfRequested()
         SnapshotExporter.runIfRequested()
         let store = MetricsStore()
         _store = State(initialValue: store)

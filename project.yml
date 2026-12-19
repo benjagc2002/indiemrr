@@ -76,6 +76,10 @@ targets:
       - path: IndieMRR/EdgeKit/EdgePlacement.swift
       - path: IndieMRR/App/EdgeDefaults.swift
       - path: IndieMRR/API/RevenueCatClient.swift
+      - path: IndieMRR/Services/MetricsStore.swift
+      - path: IndieMRR/Security/KeychainStore.swift
+      - path: IndieMRR/App/HeadlessRefresh.swift
+      - path: Shared/UI
       - path: IndieMRRTests
     settings:
       base:

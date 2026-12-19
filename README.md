@@ -113,6 +113,16 @@ Export all popover and desktop widget screenshots offscreen to PNG:
 /path/to/IndieMRR.app/Contents/MacOS/IndieMRR -demo YES -snapshot ./snapshots
 ```
 
+### Headless refresh
+
+Refresh the snapshot without opening any UI (no window, edge panel or menu-bar item), e.g. from a script or another tool that reads `snapshot.json`:
+
+```bash
+/path/to/IndieMRR.app/Contents/MacOS/IndieMRR -refreshSnapshot
+```
+
+It loads your keys from the Keychain, runs the same refresh as the app (a key that fails is reported in the snapshot while the others still count), writes `snapshot.json` to the App Group container and to `~/Library/Application Support/IndieMRR/`, and exits. Exit code `0` = refreshed, `1` = no keys saved or every key failed (the previous snapshot is left untouched).
+
 ## Privacy & Security
 
 - **Keychain only** — your RevenueCat `sk_…` secret keys are stored exclusively in the host app's local macOS Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).

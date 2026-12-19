@@ -20,6 +20,7 @@ final class MetricsStore {
     private let client: RevenueCatClient
     private let historyStore: MRRHistoryStore
     private let snapshotStore: SnapshotStore
+    private let companionStore: SnapshotStore
     private let defaults: UserDefaults
     private let startBackgroundTimers: Bool
 
@@ -33,6 +34,15 @@ final class MetricsStore {
     var keys: [RevenueCatKeyEntry] = []
     var isLoading: Bool = false
     var errorMessage: String?
+
+    /// How the last `refresh` ended; the headless `-refreshSnapshot` mode maps it to an exit code.
+    enum RefreshOutcome: Equatable, Sendable {
+        case none
+        case succeeded
+        case noKeys
+        case failed
+    }
+    private(set) var lastRefreshOutcome: RefreshOutcome = .none
 
     var appearanceMode: AppearanceMode {
         didSet {
@@ -68,6 +78,7 @@ final class MetricsStore {
         client: RevenueCatClient = RevenueCatClient(),
         historyStore: MRRHistoryStore = MRRHistoryStore(),
         snapshotStore: SnapshotStore = SnapshotStore(),
+        companionStore: SnapshotStore = .companionMirror,
         defaults: UserDefaults = .standard,
         isDemoMode: Bool = DemoData.isDemoLaunch(),
         startBackgroundTimers: Bool = true
@@ -76,6 +87,7 @@ final class MetricsStore {
         self.client = client
         self.historyStore = historyStore
         self.snapshotStore = snapshotStore
+        self.companionStore = companionStore
         self.defaults = defaults
         self.isDemoMode = isDemoMode
         self.startBackgroundTimers = startBackgroundTimers
@@ -188,10 +200,12 @@ final class MetricsStore {
         } catch {
             Self.logger.error("Failed to read Keychain keys: \(error.localizedDescription, privacy: .public)")
             errorMessage = error.localizedDescription
+            lastRefreshOutcome = .failed
             return
         }
 
         guard !loadedKeys.isEmpty else {
+            lastRefreshOutcome = .noKeys
             snapshot = .unconfigured(appearanceMode: appearanceMode)
             errorMessage = nil
             persistSnapshotAndReloadWidgets()
@@ -231,10 +245,12 @@ final class MetricsStore {
 
             snapshot = nextSnapshot
             errorMessage = fetched.warning
+            lastRefreshOutcome = .succeeded
             persistSnapshotAndReloadWidgets()
         } catch {
             Self.logger.error("RevenueCat refresh failed: \(error.localizedDescription, privacy: .public)")
             errorMessage = error.localizedDescription
+            lastRefreshOutcome = .failed
         }
     }
 
@@ -305,7 +321,7 @@ final class MetricsStore {
         // Plain mirror outside the App Group, for companion tools (scripts, other menu-bar apps) that can't open the
         // group container. Same non-secret content as the widget snapshot: no keys, ever.
         do {
-            try SnapshotStore.companionMirror.save(snapshot)
+            try companionStore.save(snapshot)
         } catch {
             Self.logger.error("Failed to write companion snapshot: \(error.localizedDescription, privacy: .public)")
         }
