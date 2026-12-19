@@ -17,7 +17,7 @@ struct MRRCurveView: View {
         !reduceMotion && UserDefaults.standard.string(forKey: "snapshot") == nil
     }
 
-    private let insetTop: CGFloat = 82
+    private let insetTop: CGFloat = 76
     private let insetBottom: CGFloat = 10
 
     var body: some View {
@@ -60,11 +60,11 @@ struct MRRCurveView: View {
 
         area
             .fill(LinearGradient(
-                colors: [lineColor.opacity(0.5), lineColor.opacity(0)],
+                colors: [lineColor.opacity(0.45), lineColor.opacity(0)],
                 startPoint: .top, endPoint: .bottom))
             .opacity(progress)
 
-        if let goal, goal > 0 {
+        if let goal, goal > 0, scale.showsGoalLine {
             let gy = yFor(goal)
             Path { p in
                 p.move(to: CGPoint(x: 0, y: gy))

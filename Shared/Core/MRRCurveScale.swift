@@ -1,26 +1,40 @@
 import Foundation
 
 /// Pure y-scaling behind the popover's MRR curve.
-/// The domain always contains every finite value and, when set, the goal, plus a little padding.
+/// The domain follows the series (plus padding). The goal only joins it when it is close enough
+/// to read as a line: inside the padded series range, or at most 25% above the series max.
+/// A far goal is not drawn; the UI shows a pill instead.
 struct MRRCurveScale: Equatable, Sendable {
     let lower: Double
     let upper: Double
+    /// True when the dashed goal line belongs on the chart.
+    let showsGoalLine: Bool
 
-    static let paddingFraction = 0.12
+    static let paddingFraction = 0.15
+    static let goalReach = 1.25
 
     init(values: [Double], goal: Double?, padding: Double = MRRCurveScale.paddingFraction) {
-        var items = values.filter(\.isFinite)
-        if let goal, goal.isFinite, goal > 0 { items.append(goal) }
-        guard let lo = items.min(), let hi = items.max() else {
+        let finite = values.filter(\.isFinite)
+        guard let lo = finite.min(), let hi = finite.max() else {
             lower = 0
             upper = 1
+            showsGoalLine = false
             return
         }
         let span = hi - lo
-        // A flat series still gets a visible window around it.
         let pad = span > 0 ? span * max(padding, 0) : max(abs(hi) * 0.05, 1)
-        lower = lo - pad
-        upper = hi + pad
+        var low = lo - pad
+        var high = hi + pad
+
+        var show = false
+        if let goal, goal.isFinite, goal > 0, goal >= low, goal <= max(hi * Self.goalReach, high) {
+            show = true
+            if goal > high { high = goal + pad }
+            low = min(low, goal - pad)
+        }
+        lower = low
+        upper = high
+        showsGoalLine = show
     }
 
     /// 0 at the bottom of the plot, 1 at the top. Clamped to `0...1`.

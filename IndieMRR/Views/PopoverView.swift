@@ -163,6 +163,19 @@ struct PopoverView: View {
                 }
                 .padding(.leading, 14)
                 .padding(.top, 12)
+
+                if !MRRCurveScale(values: snapshot.sparklineValues, goal: snapshot.effectiveGoal).showsGoalLine {
+                    let pct = GoalProgress.percent(value: snapshot.totalMRR, goal: snapshot.effectiveGoal)
+                    Text("goal \(CurrencyFormatter.formatWholeCurrency(snapshot.effectiveGoal, symbol: symbol)) · \(pct)%")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.secondaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule(style: .continuous).fill(palette.rowHoverBackground))
+                        .frame(maxWidth: .infinity, alignment: .topTrailing)
+                        .padding(.trailing, 14)
+                        .padding(.top, 12)
+                }
             }
             .frame(height: 150)
             .clipped()

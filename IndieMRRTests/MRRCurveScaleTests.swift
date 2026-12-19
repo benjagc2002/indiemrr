@@ -1,25 +1,34 @@
 import XCTest
 
 final class MRRCurveScaleTests: XCTestCase {
-    func testDomainPadsMinAndMax() {
+    func testDomainFollowsSeriesWithPadding() {
         let s = MRRCurveScale(values: [100, 200], goal: nil)
         XCTAssertEqual(s.lower, 100 - 100 * MRRCurveScale.paddingFraction, accuracy: 0.0001)
         XCTAssertEqual(s.upper, 200 + 100 * MRRCurveScale.paddingFraction, accuracy: 0.0001)
-        XCTAssertGreaterThan(s.fraction(100), 0)
-        XCTAssertLessThan(s.fraction(200), 1)
+        XCTAssertFalse(s.showsGoalLine)
     }
 
-    func testGoalAboveSeriesIsInsideDomain() {
-        let s = MRRCurveScale(values: [100, 200], goal: 500)
-        XCTAssertGreaterThan(s.upper, 500)
-        XCTAssertLessThan(s.fraction(500), 1)
-        XCTAssertGreaterThan(s.fraction(500), s.fraction(200))
+    func testFarGoalIsIgnoredAndShowsPill() {
+        let s = MRRCurveScale(values: [100, 200], goal: 2_500)
+        XCTAssertFalse(s.showsGoalLine)
+        XCTAssertEqual(s.upper, 200 + 100 * MRRCurveScale.paddingFraction, accuracy: 0.0001)
     }
 
-    func testGoalBelowSeriesIsInsideDomain() {
-        let s = MRRCurveScale(values: [300, 400], goal: 50)
-        XCTAssertLessThan(s.lower, 50)
-        XCTAssertGreaterThan(s.fraction(50), 0)
+    func testGoalInsideRangeDrawsLine() {
+        let s = MRRCurveScale(values: [100, 200], goal: 150)
+        XCTAssertTrue(s.showsGoalLine)
+        XCTAssertTrue((0...1).contains(s.fraction(150)))
+    }
+
+    func testGoalWithin25PercentAboveMaxDrawsLineAndFitsDomain() {
+        let s = MRRCurveScale(values: [100, 200], goal: 240)
+        XCTAssertTrue(s.showsGoalLine)
+        XCTAssertGreaterThan(s.upper, 240)
+        XCTAssertLessThan(s.fraction(240), 1)
+    }
+
+    func testGoalJustBeyond25PercentIsHidden() {
+        XCTAssertFalse(MRRCurveScale(values: [100, 200], goal: 251).showsGoalLine)
     }
 
     func testFlatSeriesGetsAWindow() {
@@ -32,9 +41,8 @@ final class MRRCurveScaleTests: XCTestCase {
     func testNonFiniteAndEmptyAreSafe() {
         let s = MRRCurveScale(values: [.nan, 10, .infinity, 20], goal: .nan)
         XCTAssertTrue(s.lower.isFinite && s.upper.isFinite)
-        XCTAssertLessThan(s.lower, 10)
-        let e = MRRCurveScale(values: [], goal: nil)
-        XCTAssertEqual(e.fraction(5), 0.5, accuracy: 1.0) // does not crash, stays in 0...1
+        XCTAssertFalse(s.showsGoalLine)
+        let e = MRRCurveScale(values: [], goal: 5)
         XCTAssertTrue((0...1).contains(e.fraction(5)))
     }
 
