@@ -4,7 +4,7 @@ An open-source native macOS menu bar app and WidgetKit desktop widget suite that
 
 Built with Swift 6, SwiftUI, and WidgetKit. No Electron, no SaaS middleman, and zero third-party dependencies.
 
-**[⬇ Download IndieMRR for macOS](https://github.com/benjagc2002/indiemrr/releases/latest/download/IndieMRR.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag IndieMRR to Applications.
+**[⬇ Download IndieMRR for macOS](https://github.com/benjagc2002/indiemrr/releases/latest/download/IndieMRR.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag IndieMRR to Applications. Or with Homebrew: `brew tap benjagc2002/tap && brew trust benjagc2002/tap && brew install --cask indiemrr`.
 
 ## Why IndieMRR?
 
