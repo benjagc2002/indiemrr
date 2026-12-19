@@ -167,6 +167,19 @@ enum SnapshotExporter {
 
         let data = builder(snapshot)
         shot("corner-bottomLeft-open", plain, .bottomLeft, open: true, content: data)
+        // `-edgeAnimation YES`: the hover loop as numbered frames for the README GIF.
+        if UserDefaults.standard.bool(forKey: "edgeAnimation") {
+            let anim = dir.appendingPathComponent("anim", isDirectory: true)
+            try? FileManager.default.createDirectory(at: anim, withIntermediateDirectories: true)
+            for (i, f) in EdgeDemoAnimation.frames().enumerated() {
+                let url = anim.appendingPathComponent(String(format: "frame-%03d.png", i))
+                let scene = EdgePreviewScene(screen: plain, placement: .bottomLeft, open: false,
+                                             accent: NubPalette.green, attention: NubPalette.red, content: data,
+                                             amount: f.amount, pointerTravel: f.travel, pointerRest: CGPoint(x: 380, y: 300))
+                renderOffscreen(view: scene.environment(\.colorScheme, .dark).fixedSize(), fixedSize: nil,
+                                scheme: .dark, backdrop: .clear, to: url)
+            }
+        }
         shot("corner-bottomLeft-collapsed", plain, .bottomLeft, open: false, content: data)
         shot("corner-bottomRight-open", plain, .bottomRight, open: true, content: data)
         shot("corner-topLeft-open", plain, .topLeft, open: true, content: data)

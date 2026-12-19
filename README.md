@@ -6,6 +6,8 @@ Built with Swift 6, SwiftUI, and WidgetKit. No Electron, no SaaS middleman, and 
 
 **[⬇ Download IndieMRR for macOS](https://github.com/benjagc2002/indiemrr/releases/latest/download/IndieMRR.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag IndieMRR to Applications. Or with Homebrew: `brew tap benjagc2002/tap && brew trust benjagc2002/tap && brew install --cask indiemrr`.
 
+<p align="center"><img src="docs/edge-demo.gif" width="480" alt="Pointing at the bottom-left corner springs IndieMRR open"></p>
+
 ## Why IndieMRR?
 
 Indie developers check their numbers constantly and love sharing clean MRR milestone screenshots — without keeping browser tabs open, giving API keys to third-party dashboards, or paying another monthly subscription just to read their own revenue.
