@@ -364,6 +364,14 @@ struct PopoverView: View {
             }
 
             FooterIconButton(
+                systemName: store.showEdgeTab ? "eye" : "eye.slash",
+                tooltip: store.showEdgeTab ? "Hide edge tab" : "Show edge tab",
+                palette: palette
+            ) {
+                store.showEdgeTab.toggle()
+            }
+
+            FooterIconButton(
                 systemName: "gearshape",
                 tooltip: "Settings",
                 palette: palette
