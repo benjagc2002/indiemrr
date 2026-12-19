@@ -11,7 +11,7 @@ struct IndieMRRApp: App {
         _store = State(initialValue: store)
         // Panels need a running NSApplication; start them once the run loop is up.
         DispatchQueue.main.async {
-            EdgeTabController.shared.start(store: store)
+            IndieMRREdge.shared.start(store: store)
         }
     }
 

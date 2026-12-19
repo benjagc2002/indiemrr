@@ -12,13 +12,9 @@ Indie developers check their numbers constantly and love sharing clean MRR miles
 
 ## Screenshots
 
-### Edge Tab
+### Lives at the screen edge
 
-A black tab fused with the screen edge: MRR (ring = progress to your goal), per-day revenue and active trials. Hover it for the full breakdown; the bubble hides when the mouse leaves.
-
-| Tab | Hover bubble |
-| :---: | :---: |
-| ![Edge tab](docs/edge-tab.png) | ![Edge bubble](docs/edge-bubble.png) |
+IndieMRR hides in a screen corner, the notch or a screen edge (default: bottom-left corner) and springs open when you point at it: MRR, the 30-day change, progress to your goal and a small MRR curve. Click to open the menu bar panel. Pick the spot, size and display in Settings.
 
 ### Desktop Widgets
 
@@ -42,7 +38,7 @@ All screenshots above are generated offline from built-in Demo Mode (`-demo YES`
   - **MRR (Small)**: Total MRR summed across your RevenueCat projects, 30-day delta pill (green/red), and 30-day trend sparkline.
   - **Today (Small)**: New customers, active trials, active subscriptions, and 28-day revenue as returned by RevenueCat's overview endpoint.
   - **Apps (Medium)**: Top 3 projects by MRR with proportional bars plus trial and active subscription counts.
-- **Edge tab** — a borderless, always-on-top black tab pinned flush to the right (or left) screen edge with concave fillets and three neon rings: MRR toward your goal (default $1,000), revenue per day (the 28-day average, since RevenueCat's overview has no "today" figure) and active trials. Hover for a bubble with the 30-day delta, sparkline, goal progress and top apps; click to open the menu bar panel. It never takes focus or activates the app. Toggle it, set the goal and pick the edge in Settings.
+- **Screen-edge shape** — a borderless, always-on-top black shape built on EdgeKit: it lives hidden at a corner, the notch or a left/right/bottom edge, springs open on hover with the MRR curve (corner and notch) or three extra metrics (drawer), never takes focus, steps aside for full-screen apps and for the Dial companion. The eye button in the panel footer hides or shows it; the goal and the spot are set in Settings.
 - **Menu bar companion** — displays your compact MRR right in the menu bar (`LSUIElement`), opens a clean overview popover, and provides quick access to Settings and manual refresh.
 - **Multi-key & multi-project support** — connect one or more RevenueCat API v2 secret keys; projects are automatically listed, deduplicated, and summed.
 - **Local 30-day history** — since RevenueCat's overview endpoint is a point-in-time snapshot, IndieMRR stores daily per-project MRR totals locally in Application Support (`history.json`) to power the sparkline and 30-day delta.

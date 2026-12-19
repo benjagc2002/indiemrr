@@ -13,10 +13,7 @@ final class MetricsStore {
 
     private enum DefaultsKey {
         static let appearanceMode = "indiemrr.appearanceMode"
-        static let showEdgeTab = "indiemrr.showEdgeTab"
         static let goalAmount = "indiemrr.goalAmount"
-        static let edgeSide = "indiemrr.edgeSide"
-        static let edgeTabPosition = "indiemrr.edgeTabPosition"
     }
 
     private let keychain: any APIKeyStoring
@@ -47,11 +44,6 @@ final class MetricsStore {
         }
     }
 
-    /// Whether the always-on-screen edge tab is shown.
-    var showEdgeTab: Bool {
-        didSet { defaults.set(showEdgeTab, forKey: DefaultsKey.showEdgeTab) }
-    }
-
     /// Monthly MRR goal for the MRR ring.
     var goalAmount: Double {
         didSet {
@@ -61,15 +53,6 @@ final class MetricsStore {
                 persistSnapshotAndReloadWidgets()
             }
         }
-    }
-
-    var edgeSide: EdgeSide {
-        didSet { defaults.set(edgeSide.rawValue, forKey: DefaultsKey.edgeSide) }
-    }
-
-    /// Vertical position of the edge nub: 0 = top, 1 = bottom of the free height. Default 70 % down.
-    var edgeTabPosition: Double {
-        didSet { defaults.set(edgeTabPosition, forKey: DefaultsKey.edgeTabPosition) }
     }
 
     var menuBarTitle: String? {
@@ -100,17 +83,11 @@ final class MetricsStore {
         let savedAppearance = defaults.string(forKey: DefaultsKey.appearanceMode)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .automatic
         self.appearanceMode = savedAppearance
-        self.showEdgeTab = defaults.object(forKey: DefaultsKey.showEdgeTab) as? Bool ?? true
         let savedGoal = defaults.object(forKey: DefaultsKey.goalAmount) as? Double
         let initialGoal = GoalProgress.sanitizedGoal(
             savedGoal ?? (isDemoMode ? DemoData.goalAmount : GoalProgress.defaultGoal)
         )
         self.goalAmount = initialGoal
-        self.edgeSide = defaults.string(forKey: DefaultsKey.edgeSide)
-            .flatMap(EdgeSide.init(rawValue:)) ?? .right
-
-        self.edgeTabPosition = defaults.object(forKey: DefaultsKey.edgeTabPosition) as? Double
-            ?? EdgeNubMetrics.defaultVerticalPosition
 
         if isDemoMode {
             var demo = DemoData.snapshot(appearanceMode: savedAppearance)

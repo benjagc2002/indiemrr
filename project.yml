@@ -1,5 +1,6 @@
 name: IndieMRR
 options:
+  developmentLanguage: en
   bundleIdPrefix: io.github.benjagc2002
   deploymentTarget:
     macOS: "14.0"
@@ -71,6 +72,9 @@ targets:
     platform: macOS
     sources:
       - path: Shared/Core
+      - path: IndieMRR/EdgeKit/EdgeConfiguration.swift
+      - path: IndieMRR/EdgeKit/EdgePlacement.swift
+      - path: IndieMRR/App/EdgeDefaults.swift
       - path: IndieMRRTests
     settings:
       base:

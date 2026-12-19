@@ -9,6 +9,8 @@ struct PopoverView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.openWindow) private var openWindow
 
+    private var edge: EdgeController { IndieMRREdge.shared.controller }
+
     private var palette: ThemePalette {
         let resolved = ResolvedAppearance.resolve(
             mode: store.appearanceMode,
@@ -364,11 +366,11 @@ struct PopoverView: View {
             }
 
             FooterIconButton(
-                systemName: store.showEdgeTab ? "eye" : "eye.slash",
-                tooltip: store.showEdgeTab ? "Hide edge tab" : "Show edge tab",
+                systemName: edge.configuration.enabled ? "eye" : "eye.slash",
+                tooltip: edge.configuration.enabled ? "Hide from the screen edge" : "Show at the screen edge",
                 palette: palette
             ) {
-                store.showEdgeTab.toggle()
+                edge.configuration.enabled.toggle()
             }
 
             FooterIconButton(

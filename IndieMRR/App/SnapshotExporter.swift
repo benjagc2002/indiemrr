@@ -90,8 +90,8 @@ enum SnapshotExporter {
             }
         }
 
-        // 3. Edge nub (collapsed/open) on a wallpaper-like backdrop (right edge, demo data).
-        exportEdgeTab(snapshot: DemoData.snapshot(appearanceMode: .dark, referenceDate: now), to: output)
+        // 3. EdgeKit shapes (corner, notch, drawer; open/collapsed) on a stand-in screen, demo data.
+        exportEdgeKit(snapshot: DemoData.snapshot(appearanceMode: .dark, referenceDate: now), to: output)
 
         // 4. Export empty & stale verification snapshots (dark) for visual QA.
         let darkPalette = ThemePalette(resolved: .dark, increaseContrast: false)
@@ -140,53 +140,83 @@ enum SnapshotExporter {
         exit(0)
     }
 
-    /// Writes the edge nub collapsed and open (right edge, plus a mirrored left-edge open), on a wallpaper-like backdrop.
-    private static func exportEdgeTab(snapshot: WidgetSnapshot, to output: URL) {
-        let win = EdgeNubMetrics.windowSize
-        let scene = CGSize(width: win.width + 60, height: win.height + 40)
+    /// EdgeKit shapes on a stand-in screen: corner (bottom-left, plus mirrored/top corners), notch and drawer,
+    /// open and collapsed, with data, with the last refresh failed, with no history and with no key.
+    private static func exportEdgeKit(snapshot: WidgetSnapshot, to output: URL) {
+        let dir = output.appendingPathComponent("edgekit", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
-        func wallpaper() -> some View {
-            ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.36, green: 0.24, blue: 0.77),
-                        Color(red: 0.11, green: 0.09, blue: 0.25),
-                        Color(red: 0.04, green: 0.03, blue: 0.09)
-                    ],
-                    startPoint: .topTrailing,
-                    endPoint: .bottomLeading
-                )
-                RadialGradient(
-                    colors: [Color(red: 0.47, green: 1.0, blue: 0.67).opacity(0.45), .clear],
-                    center: .bottomLeading, startRadius: 0, endRadius: scene.width * 0.9
-                )
-            }
+        let frame = CGRect(x: 0, y: 0, width: 900, height: 560)
+        let plain = EdgeScreen(frame: frame, visibleFrame: CGRect(x: 0, y: 70, width: 900, height: 466))
+        let notched = EdgeScreen(frame: frame, visibleFrame: CGRect(x: 0, y: 70, width: 900, height: 458),
+                                 notch: EdgeNotch(width: 200, height: 32))
+
+        func builder(_ snap: WidgetSnapshot, error: String? = nil) -> EdgeContentBuilder {
+            let summary = EdgeSummary(snapshot: snap, errorMessage: error)
+            return { kind, size in AnyView(IndieMRREdgeContent(summary: summary, kind: kind, size: size)) }
+        }
+        func shot(_ name: String, _ screen: EdgeScreen, _ placement: EdgePlacement, open: Bool,
+                  size: EdgeSize = .medium, attention: Bool = false, content: @escaping EdgeContentBuilder) {
+            let scene = EdgePreviewScene(screen: screen, placement: placement, size: size, open: open,
+                                         accent: NubPalette.green, needsAttention: attention,
+                                         attention: NubPalette.red, content: content)
+            renderOffscreen(view: scene.environment(\.colorScheme, .dark).fixedSize(), fixedSize: nil,
+                            scheme: .dark, backdrop: .clear,
+                            to: dir.appendingPathComponent("\(name).png"))
         }
 
-        func render(open: Double, side: EdgeSide, critical: Bool = false, file: String) {
-            let nub = NubScene(
-                open: open, hovering: open > 0.5, snapshot: snapshot, side: side,
-                critical: critical, reduceMotion: true, liveGlass: false
-            )
-            .frame(width: win.width, height: win.height)
-            let view = ZStack(alignment: side == .right ? .trailing : .leading) {
-                wallpaper()
-                nub
-            }
-            .frame(width: scene.width, height: scene.height)
-            renderOffscreen(
-                view: view,
-                fixedSize: scene,
-                scheme: .dark,
-                backdrop: .black,
-                to: output.appendingPathComponent(file)
-            )
-        }
+        let data = builder(snapshot)
+        shot("corner-bottomLeft-open", plain, .bottomLeft, open: true, content: data)
+        shot("corner-bottomLeft-collapsed", plain, .bottomLeft, open: false, content: data)
+        shot("corner-bottomRight-open", plain, .bottomRight, open: true, content: data)
+        shot("corner-topLeft-open", plain, .topLeft, open: true, content: data)
+        shot("corner-topRight-open", plain, .topRight, open: true, content: data)
+        shot("corner-bottomLeft-large-open", plain, .bottomLeft, open: true, size: .large, content: data)
+        shot("corner-bottomLeft-small-open", plain, .bottomLeft, open: true, size: .small, content: data)
+        shot("notch-open", notched, .notch, open: true, content: data)
+        shot("notch-none-open", plain, .notch, open: true, content: data)
+        shot("drawer-left-open", plain, .left(position: 0.4), open: true, content: data)
+        shot("drawer-bottom-open", plain, .bottom(position: 0.5), open: true, content: data)
 
-        render(open: 0, side: .right, file: "edge-nub-collapsed.png")
-        render(open: 0, side: .right, critical: true, file: "edge-nub-collapsed-critical.png")
-        render(open: 1, side: .right, file: "edge-nub-open.png")
-        render(open: 1, side: .left, file: "edge-nub-open-left.png")
+        let failed = builder(snapshot, error: "offline")
+        shot("corner-bottomLeft-failed-open", plain, .bottomLeft, open: true, content: failed)
+        shot("corner-bottomLeft-failed-collapsed", plain, .bottomLeft, open: false, attention: true, content: failed)
+
+        let down = DemoData.snapshot(appearanceMode: .dark)
+        let falling = WidgetSnapshot(
+            schemaVersion: down.schemaVersion, isConfigured: true, isDemoMode: true, appearanceMode: .dark,
+            currencyCode: down.currencyCode, currencySymbol: down.currencySymbol, totalMRR: 912,
+            totalRevenue28d: down.totalRevenue28d, newCustomers: down.newCustomers, activeTrials: down.activeTrials,
+            activeSubscriptions: down.activeSubscriptions, activeUsers: down.activeUsers,
+            delta30dPercent: -8.4, delta30dAmount: -84, sparklineValues: down.sparklineValues.reversed(),
+            projects: down.projects, lastUpdated: down.lastUpdated, lastError: nil, goalAmount: down.goalAmount)
+        shot("corner-bottomLeft-down-open", plain, .bottomLeft, open: true, content: builder(falling))
+
+        let young = WidgetSnapshot(
+            schemaVersion: down.schemaVersion, isConfigured: true, isDemoMode: true, appearanceMode: .dark,
+            currencyCode: down.currencyCode, currencySymbol: down.currencySymbol, totalMRR: 96,
+            totalRevenue28d: 40, newCustomers: 2, activeTrials: 1, activeSubscriptions: 3, activeUsers: 10,
+            delta30dPercent: nil, delta30dAmount: nil, sparklineValues: [96],
+            projects: [], lastUpdated: down.lastUpdated, lastError: nil, goalAmount: down.goalAmount)
+        let empty = builder(.unconfigured(appearanceMode: .dark))
+        shot("corner-bottomLeft-building-open", plain, .bottomLeft, open: true, content: builder(young))
+        shot("corner-bottomLeft-empty-open", plain, .bottomLeft, open: true, content: empty)
+        shot("notch-empty-open", notched, .notch, open: true, content: empty)
+        shot("notch-building-open", notched, .notch, open: true, content: builder(young))
+        shot("drawer-left-empty-open", plain, .left(position: 0.4), open: true, content: empty)
+        shot("drawer-left-building-open", plain, .left(position: 0.4), open: true, content: builder(young))
+
+        // Settings section, EN and ES.
+        for code in ["en", "es"] {
+            if let path = Bundle.main.path(forResource: code, ofType: "lproj"), let b = Bundle(path: path) {
+                EdgeL10n.bundle = b
+            }
+            let view = EdgeSettingsSnapshot(configuration: EdgeConfiguration(placement: .bottomLeft))
+                .environment(\.colorScheme, .dark).fixedSize()
+            renderOffscreen(view: view, fixedSize: nil, scheme: .dark, backdrop: NSColor(white: 0.16, alpha: 1),
+                            to: dir.appendingPathComponent("settings-\(code).png"))
+        }
+        EdgeL10n.bundle = .main
     }
 
     private static func snapshotDirectoryArgument() -> String? {
@@ -279,5 +309,22 @@ enum SnapshotExporter {
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: destination)
         window.orderOut(nil)
+    }
+}
+
+private struct EdgeSettingsSnapshot: View {
+    @State var configuration: EdgeConfiguration
+
+    init(configuration: EdgeConfiguration) {
+        _configuration = State(initialValue: configuration)
+    }
+
+    var body: some View {
+        Form {
+            EdgeSettingsSection(configuration: $configuration, warnings: [], displayNames: ["Built-in Display"],
+                                accent: NubPalette.green)
+        }
+        .formStyle(.grouped)
+        .frame(width: 480, height: 560)
     }
 }
