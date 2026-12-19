@@ -315,6 +315,13 @@ final class MetricsStore {
         } catch {
             Self.logger.error("Failed to write widget snapshot: \(error.localizedDescription, privacy: .public)")
         }
+        // Plain mirror outside the App Group, for companion tools (e.g. Dial) that can't open the
+        // group container. Same non-secret content as the widget snapshot: no keys, ever.
+        do {
+            try SnapshotStore.companionMirror.save(snapshot)
+        } catch {
+            Self.logger.error("Failed to write companion snapshot: \(error.localizedDescription, privacy: .public)")
+        }
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

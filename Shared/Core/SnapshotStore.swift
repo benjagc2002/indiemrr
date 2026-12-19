@@ -23,6 +23,15 @@ struct SnapshotStore: Sendable {
         }
     }
 
+    /// `~/Library/Application Support/IndieMRR/snapshot.json`, readable by any local tool.
+    static var companionMirror: SnapshotStore {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        return SnapshotStore(fileURL: appSupport
+            .appendingPathComponent("IndieMRR", isDirectory: true)
+            .appendingPathComponent(AppGroup.snapshotFileName))
+    }
+
     func load() -> WidgetSnapshot? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }
         let decoder = JSONDecoder()
