@@ -44,8 +44,10 @@ struct RevenueCatClient: Sendable {
     /// discard the others: the failure is summarized in `warning`. Throws only if nothing succeeded
     /// (or on cancellation).
     func fetchAllProjectMetrics(keys: [RevenueCatKeyEntry]) async throws -> MetricsFetchResult {
-        var pairs: [(project: RevenueCatProject, secretKey: String)] = []
-        var seenProjectIDs: Set<String> = []
+        // Every key that can see a project, in key order: if the first one lacks a permission
+        // (e.g. charts_metrics), the overview is retried with the next one.
+        var pairs: [(project: RevenueCatProject, secretKeys: [String])] = []
+        var indexByProjectID: [String: Int] = [:]
         var failures: [Error] = []
 
         for entry in keys {
@@ -53,8 +55,13 @@ struct RevenueCatClient: Sendable {
             guard !key.isEmpty else { continue }
             do {
                 let projects = try await fetchProjects(secretKey: key)
-                for project in projects where seenProjectIDs.insert(project.id).inserted {
-                    pairs.append((project: project, secretKey: key))
+                for project in projects {
+                    if let index = indexByProjectID[project.id] {
+                        pairs[index].secretKeys.append(key)
+                    } else {
+                        indexByProjectID[project.id] = pairs.count
+                        pairs.append((project: project, secretKeys: [key]))
+                    }
                 }
             } catch is CancellationError {
                 throw CancellationError()
@@ -76,13 +83,19 @@ struct RevenueCatClient: Sendable {
             var iterator = pairs.makeIterator()
             var inFlight = 0
 
-            func add(_ next: (project: RevenueCatProject, secretKey: String)) {
+            func add(_ next: (project: RevenueCatProject, secretKeys: [String])) {
                 group.addTask {
-                    do {
-                        return .success(try await self.fetchOverview(project: next.project, secretKey: next.secretKey))
-                    } catch {
-                        return .failure(error)
+                    var lastError: Error = RevenueCatError.invalidResponse
+                    for key in next.secretKeys {
+                        do {
+                            return .success(try await self.fetchOverview(project: next.project, secretKey: key))
+                        } catch is CancellationError {
+                            return .failure(CancellationError())
+                        } catch {
+                            lastError = error
+                        }
                     }
+                    return .failure(lastError)
                 }
             }
 

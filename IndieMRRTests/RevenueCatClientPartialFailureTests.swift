@@ -122,4 +122,24 @@ final class RevenueCatClientPartialFailureTests: XCTestCase {
         XCTAssertEqual(result.projects.count, 1)
         XCTAssertNil(result.warning)
     }
+
+    func testProjectSeenByTwoKeysFallsBackToTheKeyWithPermission() async throws {
+        let limited = "sk_limited_key_0003", good = goodKey
+        StubURLProtocol.handler = { request in
+            let auth = request.value(forHTTPHeaderField: "Authorization") ?? ""
+            let path = request.url?.path ?? ""
+            if path.hasSuffix("/metrics/overview") {
+                if auth.contains(limited) { return (403, "{}") }
+                if auth.contains(good) { return (200, Self.overviewJSON) }
+                return (401, "{}")
+            }
+            return (200, #"{ "items": [ { "id": "proj_shared", "name": "Shared" } ] }"#)
+        }
+        // The key without charts permission comes first and lists the project too.
+        let result = try await makeClient().fetchAllProjectMetrics(keys: keys(limited, goodKey))
+
+        XCTAssertEqual(result.projects.map(\.projectID), ["proj_shared"])
+        XCTAssertEqual(result.projects.first?.mrr ?? 0, 100, accuracy: 0.001)
+        XCTAssertNil(result.warning)
+    }
 }
