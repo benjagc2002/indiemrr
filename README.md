@@ -12,6 +12,14 @@ Indie developers check their numbers constantly and love sharing clean MRR miles
 
 ## Screenshots
 
+### Edge Tab
+
+A black tab fused with the screen edge: MRR (ring = progress to your goal), per-day revenue and active trials. Hover it for the full breakdown; the bubble hides when the mouse leaves.
+
+| Tab | Hover bubble |
+| :---: | :---: |
+| ![Edge tab](docs/edge-tab.png) | ![Edge bubble](docs/edge-bubble.png) |
+
 ### Desktop Widgets
 
 | Widget | Light | Dark | Glass |
@@ -34,11 +42,12 @@ All screenshots above are generated offline from built-in Demo Mode (`-demo YES`
   - **MRR (Small)**: Total MRR summed across your RevenueCat projects, 30-day delta pill (green/red), and 30-day trend sparkline.
   - **Today (Small)**: New customers, active trials, active subscriptions, and 28-day revenue as returned by RevenueCat's overview endpoint.
   - **Apps (Medium)**: Top 3 projects by MRR with proportional bars plus trial and active subscription counts.
+- **Edge tab** — a borderless, always-on-top black tab pinned flush to the right (or left) screen edge with concave fillets and three neon rings: MRR toward your goal (default $1,000), revenue per day (the 28-day average, since RevenueCat's overview has no "today" figure) and active trials. Hover for a bubble with the 30-day delta, sparkline, goal progress and top apps; click to open the menu bar panel. It never takes focus or activates the app. Toggle it, set the goal and pick the edge in Settings.
 - **Menu bar companion** — displays your compact MRR right in the menu bar (`LSUIElement`), opens a clean overview popover, and provides quick access to Settings and manual refresh.
 - **Multi-key & multi-project support** — connect one or more RevenueCat API v2 secret keys; projects are automatically listed, deduplicated, and summed.
 - **Local 30-day history** — since RevenueCat's overview endpoint is a point-in-time snapshot, IndieMRR stores daily per-project MRR totals locally in Application Support (`history.json`) to power the sparkline and 30-day delta.
 - **Staleness & empty states** — widgets display a clear *"Open IndieMRR to add your RevenueCat key"* prompt before setup and a subtle **Stale** badge if data is older than 2 hours.
-- **Four appearance modes** — Automatic (follows macOS light/dark), Light (`#F6F6F7`), Dark (`#1F1F22`), and Glass (translucent material via `containerBackground` that falls back to Dark when *Reduce transparency* is enabled).
+- **Four appearance modes** — Automatic (follows macOS light/dark), Light (`#F6F6F7`), Dark (pure `#000`), and Glass (translucent material via `containerBackground` that falls back to Dark when *Reduce transparency* is enabled).
 
 ## Setup: RevenueCat API v2 Secret Key
 

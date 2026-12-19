@@ -5,6 +5,8 @@ struct SparklineView: View {
     let strokeColor: Color
     let emptyColor: Color
     var lineWidth: CGFloat = 2.0
+    /// Opacity at the top of the area fill under the line.
+    var fillOpacity: Double = 0.24
 
     var body: some View {
         GeometryReader { proxy in
@@ -51,8 +53,8 @@ struct SparklineView: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                strokeColor.opacity(0.24),
-                                strokeColor.opacity(0.02)
+                                strokeColor.opacity(fillOpacity),
+                                strokeColor.opacity(0)
                             ],
                             startPoint: .top,
                             endPoint: .bottom

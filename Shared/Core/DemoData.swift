@@ -1,6 +1,9 @@
 import Foundation
 
 enum DemoData {
+    /// Goal shown in demo mode and in the README screenshots.
+    static let goalAmount: Double = 2_500
+
     static func isDemoLaunch() -> Bool {
         if UserDefaults.standard.bool(forKey: "demo") {
             return true
@@ -71,7 +74,8 @@ enum DemoData {
             sparklineValues: sparkline,
             projects: projects,
             lastUpdated: referenceDate,
-            lastError: nil
+            lastError: nil,
+            goalAmount: goalAmount
         )
     }
 }

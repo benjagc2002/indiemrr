@@ -44,6 +44,33 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     let projects: [ProjectSnapshot]
     let lastUpdated: Date?
     let lastError: String?
+    /// Monthly MRR goal driving the MRR ring. Optional so snapshots written by older builds still decode.
+    var goalAmount: Double?
+
+    /// MRR goal in effect (falls back to the default when none was stored).
+    var effectiveGoal: Double {
+        goalAmount.map(GoalProgress.sanitizedGoal) ?? GoalProgress.defaultGoal
+    }
+
+    var goalFraction: Double {
+        GoalProgress.fraction(value: totalMRR, goal: effectiveGoal)
+    }
+
+    /// 28-day revenue averaged per day — the closest "today" figure RevenueCat's overview exposes.
+    var dailyRevenue: Double {
+        GoalProgress.dailyRevenue(revenue28d: totalRevenue28d)
+    }
+
+    var dailyRevenueFraction: Double {
+        GoalProgress.fraction(
+            value: dailyRevenue,
+            goal: GoalProgress.dailyGoal(monthlyGoal: effectiveGoal)
+        )
+    }
+
+    var trialShareFraction: Double {
+        GoalProgress.trialShare(trials: activeTrials, activeSubscriptions: activeSubscriptions)
+    }
 
     var topProjects: [ProjectSnapshot] {
         Array(projects.prefix(3))

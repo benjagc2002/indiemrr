@@ -123,64 +123,67 @@ struct PopoverView: View {
         let sparklineColor = palette.pillStyle(for: sparklineTone).text
 
         VStack(alignment: .leading, spacing: 12) {
-            // Hero MRR + 30d delta + sparkline
-            VStack(alignment: .leading, spacing: 8) {
+            // Hero MRR: very big number + 30d delta + sparkline
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(CurrencyFormatter.formatWholeCurrency(snapshot.totalMRR, symbol: snapshot.currencySymbol))
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.primaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-
-                    if let delta = snapshot.delta30dPercent {
-                        DeltaPillView(percent: delta, palette: palette, compact: false)
-                    }
+                    Text("MRR")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.secondaryText)
 
                     Spacer(minLength: 4)
 
-                    Text(snapshot.delta30dPercent != nil ? "vs 30d" : "MRR")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(palette.tertiaryText)
+                    if let delta = snapshot.delta30dPercent {
+                        DeltaPillView(percent: delta, palette: palette, compact: false)
+                        Text("vs 30d")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(palette.tertiaryText)
+                    }
                 }
+
+                Text(CurrencyFormatter.formatWholeCurrency(snapshot.totalMRR, symbol: snapshot.currencySymbol))
+                    .font(.system(size: 58, weight: .bold))
+                    .tracking(-1.5)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
 
                 SparklineView(
                     values: snapshot.sparklineValues,
                     strokeColor: sparklineColor,
                     emptyColor: palette.divider,
-                    lineWidth: 2.0
+                    lineWidth: 2.2,
+                    fillOpacity: palette.resolved == .light ? 0.22 : 0.42
                 )
-                .frame(height: 44)
+                .frame(height: 48)
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
 
-            // Today / Overview 4-tile strip
-            HStack(spacing: 6) {
-                statTile(
-                    label: "New",
-                    value: CurrencyFormatter.formatCount(snapshot.newCustomers),
-                    palette: palette
-                )
-                statTile(
-                    label: "Trials",
-                    value: CurrencyFormatter.formatCount(snapshot.activeTrials),
-                    palette: palette
-                )
-                statTile(
-                    label: "Active",
-                    value: CurrencyFormatter.formatCount(snapshot.activeSubscriptions),
-                    palette: palette
-                )
-                statTile(
-                    label: "Rev 28d",
-                    value: CurrencyFormatter.formatCompactCurrency(
-                        snapshot.totalRevenue28d,
-                        symbol: snapshot.currencySymbol
-                    ),
-                    palette: palette
-                )
+            // Neon rings: MRR goal, per-day revenue, trials
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(RingMetric.metrics(for: snapshot)) { metric in
+                    LabeledRing(
+                        metric: metric,
+                        palette: palette,
+                        diameter: 60,
+                        lineWidth: 4.5,
+                        valueSize: 17
+                    )
+                    .frame(maxWidth: .infinity)
+                }
             }
+            .padding(.horizontal, 14)
+
+            HStack(spacing: 0) {
+                Text("Goal \(CurrencyFormatter.formatWholeCurrency(snapshot.effectiveGoal, symbol: snapshot.currencySymbol)) · \(GoalProgress.percent(value: snapshot.totalMRR, goal: snapshot.effectiveGoal))%")
+                Spacer(minLength: 6)
+                Text("\(CurrencyFormatter.formatCount(snapshot.activeSubscriptions)) active · \(CurrencyFormatter.formatCount(snapshot.newCustomers)) new")
+            }
+            .font(.system(size: 10.5, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(palette.tertiaryText)
+            .lineLimit(1)
             .padding(.horizontal, 14)
 
             Rectangle()
@@ -221,29 +224,6 @@ struct PopoverView: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 12)
         }
-    }
-
-    @ViewBuilder
-    private func statTile(label: String, value: String, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(palette.tertiaryText)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(palette.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(palette.cardBackground)
-        )
     }
 
     @ViewBuilder

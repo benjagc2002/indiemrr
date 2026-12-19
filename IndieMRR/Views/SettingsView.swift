@@ -133,6 +133,35 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Show edge tab", isOn: $store.showEdgeTab)
+
+                    HStack {
+                        Text("MRR goal")
+                        Spacer()
+                        Text(store.snapshot.currencySymbol)
+                            .foregroundStyle(.secondary)
+                        TextField("Goal", value: goalBinding, format: .number.precision(.fractionLength(0)))
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 96)
+                    }
+
+                    Picker("Edge", selection: $store.edgeSide) {
+                        ForEach(EdgeSide.allCases) { side in
+                            Text(side.title).tag(side)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(!store.showEdgeTab)
+                } header: {
+                    Text("Edge Tab")
+                } footer: {
+                    Text("A black tab pinned to the screen edge with MRR, per-day revenue and trial rings. Hover for the full breakdown; click to open the menu bar panel. The MRR ring fills toward your goal.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                Section {
                     Text("IndieMRR refreshes every 30 minutes and when your Mac wakes from sleep, then updates the desktop widgets (MRR, Today, and Apps). Add them via Desktop → Edit Widgets.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
@@ -142,7 +171,14 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
         }
-        .frame(width: 480, height: store.isDemoMode ? 540 : 500)
+        .frame(width: 480, height: store.isDemoMode ? 690 : 650)
+    }
+
+    private var goalBinding: Binding<Double> {
+        Binding(
+            get: { store.goalAmount },
+            set: { store.goalAmount = GoalProgress.sanitizedGoal($0) }
+        )
     }
 
     private var isDraftValid: Bool {

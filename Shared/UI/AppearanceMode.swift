@@ -52,14 +52,33 @@ struct ThemePalette: Sendable {
         case .light:
             Color(red: 0xF6 / 255.0, green: 0xF6 / 255.0, blue: 0xF7 / 255.0)
         case .dark:
-            Color(red: 0x1F / 255.0, green: 0x1F / 255.0, blue: 0x22 / 255.0)
+            HardwareStyle.black
         case .glass:
             Color.clear
         }
     }
 
+    /// Black tint laid over the blur so Glass still reads as a near-black hardware surface.
     var glassTintOpacity: Double {
-        increaseContrast ? 0.44 : 0.28
+        increaseContrast ? 0.74 : 0.60
+    }
+
+    /// Neon on black (Dark/Glass), deeper hues on the light surface.
+    func ringColor(_ kind: RingKind) -> Color {
+        resolved == .light ? kind.neonOnLight : kind.neon
+    }
+
+    var ringTrack: Color {
+        switch resolved {
+        case .light: Color.black.opacity(0.09)
+        case .dark: HardwareStyle.ringTrack
+        case .glass: Color.white.opacity(0.16)
+        }
+    }
+
+    /// Glyph color inside rings.
+    var ringGlyph: Color {
+        resolved == .light ? Color(red: 0x14 / 255.0, green: 0x14 / 255.0, blue: 0x16 / 255.0) : .white
     }
 
     var primaryText: Color {
@@ -67,7 +86,7 @@ struct ThemePalette: Sendable {
         case .light:
             Color(red: 0x14 / 255.0, green: 0x14 / 255.0, blue: 0x16 / 255.0)
         case .dark:
-            Color(red: 0xF5 / 255.0, green: 0xF5 / 255.0, blue: 0xF7 / 255.0)
+            Color.white
         case .glass:
             Color.white
         }
@@ -78,9 +97,9 @@ struct ThemePalette: Sendable {
         case .light:
             Color(red: 0x5A / 255.0, green: 0x5A / 255.0, blue: 0x62 / 255.0)
         case .dark:
-            Color(red: 0xA1 / 255.0, green: 0xA1 / 255.0, blue: 0xAA / 255.0)
+            Color.white.opacity(0.72)
         case .glass:
-            Color.white.opacity(increaseContrast ? 0.88 : 0.74)
+            Color.white.opacity(increaseContrast ? 0.90 : 0.78)
         }
     }
 
@@ -89,9 +108,9 @@ struct ThemePalette: Sendable {
         case .light:
             Color(red: 0x76 / 255.0, green: 0x76 / 255.0, blue: 0x80 / 255.0)
         case .dark:
-            Color(red: 0x7E / 255.0, green: 0x7E / 255.0, blue: 0x88 / 255.0)
+            Color.white.opacity(0.52)
         case .glass:
-            Color.white.opacity(increaseContrast ? 0.78 : 0.60)
+            Color.white.opacity(increaseContrast ? 0.80 : 0.62)
         }
     }
 
@@ -133,7 +152,7 @@ struct ThemePalette: Sendable {
         case .light:
             Color.black.opacity(0.035)
         case .dark:
-            Color.white.opacity(0.05)
+            Color.white.opacity(0.07)
         case .glass:
             Color.white.opacity(0.10)
         }
@@ -144,9 +163,9 @@ struct ThemePalette: Sendable {
         case .light:
             Color.black.opacity(0.07)
         case .dark:
-            Color.white.opacity(0.09)
+            HardwareStyle.barTrack
         case .glass:
-            Color.white.opacity(0.16)
+            Color.white.opacity(0.18)
         }
     }
 
@@ -184,9 +203,9 @@ struct ThemePalette: Sendable {
             switch tone {
             case .positive:
                 return PillStyle(
-                    text: Color(red: 0.42, green: 0.88, blue: 0.54),
-                    background: Color(red: 0.18, green: 0.76, blue: 0.36).opacity(0.19),
-                    border: Color(red: 0.32, green: 0.84, blue: 0.46).opacity(0.28)
+                    text: RingKind.mrr.neon,
+                    background: RingKind.mrr.neon.opacity(0.16),
+                    border: RingKind.mrr.neon.opacity(0.32)
                 )
             case .accent:
                 return PillStyle(
@@ -196,9 +215,9 @@ struct ThemePalette: Sendable {
                 )
             case .warning:
                 return PillStyle(
-                    text: Color(red: 1.00, green: 0.84, blue: 0.34),
-                    background: Color(red: 0.98, green: 0.74, blue: 0.10).opacity(0.18),
-                    border: Color(red: 1.00, green: 0.80, blue: 0.22).opacity(0.28)
+                    text: RingKind.trials.neon,
+                    background: RingKind.trials.neon.opacity(0.16),
+                    border: RingKind.trials.neon.opacity(0.32)
                 )
             case .negative:
                 return PillStyle(
@@ -212,9 +231,9 @@ struct ThemePalette: Sendable {
             switch tone {
             case .positive:
                 return PillStyle(
-                    text: Color(red: 0.58, green: 0.96, blue: 0.68),
-                    background: Color(red: 0.12, green: 0.66, blue: 0.28).opacity(0.34),
-                    border: Color(red: 0.46, green: 0.90, blue: 0.58).opacity(0.42)
+                    text: RingKind.mrr.neon,
+                    background: RingKind.mrr.neon.opacity(0.18),
+                    border: RingKind.mrr.neon.opacity(0.38)
                 )
             case .accent:
                 return PillStyle(
@@ -242,21 +261,15 @@ struct ThemePalette: Sendable {
         switch resolved {
         case .light:
             switch index % 3 {
-            case 0: Color(red: 0.14, green: 0.62, blue: 0.31)
-            case 1: Color(red: 0.12, green: 0.47, blue: 0.89)
-            default: Color(red: 0.55, green: 0.38, blue: 0.86)
+            case 0: RingKind.mrr.neonOnLight
+            case 1: RingKind.today.neonOnLight
+            default: RingKind.trials.neonOnLight
             }
-        case .dark:
+        case .dark, .glass:
             switch index % 3 {
-            case 0: Color(red: 0.34, green: 0.84, blue: 0.49)
-            case 1: Color(red: 0.40, green: 0.72, blue: 0.98)
-            default: Color(red: 0.70, green: 0.56, blue: 0.98)
-            }
-        case .glass:
-            switch index % 3 {
-            case 0: Color(red: 0.46, green: 0.93, blue: 0.60)
-            case 1: Color(red: 0.54, green: 0.82, blue: 1.00)
-            default: Color(red: 0.79, green: 0.67, blue: 1.00)
+            case 0: RingKind.mrr.neon
+            case 1: RingKind.today.neon
+            default: RingKind.trials.neon
             }
         }
     }

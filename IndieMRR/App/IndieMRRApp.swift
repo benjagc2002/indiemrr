@@ -2,11 +2,17 @@ import SwiftUI
 
 @main
 struct IndieMRRApp: App {
-    @State private var store = MetricsStore()
+    @State private var store: MetricsStore
 
     init() {
         KeysImporter.runIfRequested()
         SnapshotExporter.runIfRequested()
+        let store = MetricsStore()
+        _store = State(initialValue: store)
+        // Panels need a running NSApplication; start them once the run loop is up.
+        DispatchQueue.main.async {
+            EdgeTabController.shared.start(store: store)
+        }
     }
 
     var body: some Scene {

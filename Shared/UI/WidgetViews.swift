@@ -140,17 +140,23 @@ struct MRRWidgetView: View {
 
                     if isStale {
                         StaleIndicatorBadge(palette: palette)
-                    } else if snapshot.delta30dPercent != nil {
-                        Text("30d")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(palette.tertiaryText)
                     }
+
+                    NeonRing(
+                        progress: snapshot.goalFraction,
+                        color: palette.ringColor(.mrr),
+                        track: palette.ringTrack,
+                        diameter: 26,
+                        lineWidth: 3.5,
+                        glow: palette.resolved != .light
+                    )
                 }
 
                 Spacer(minLength: 6)
 
                 Text(CurrencyFormatter.formatCompactCurrency(snapshot.totalMRR, symbol: snapshot.currencySymbol))
-                    .font(.system(size: 29, weight: .bold, design: .rounded))
+                    .font(.system(size: 38, weight: .bold))
+                    .tracking(-1)
                     .monospacedDigit()
                     .foregroundStyle(palette.primaryText)
                     .lineLimit(1)
@@ -175,9 +181,10 @@ struct MRRWidgetView: View {
                     values: snapshot.sparklineValues,
                     strokeColor: sparklineColor,
                     emptyColor: palette.divider,
-                    lineWidth: 2.0
+                    lineWidth: 2.0,
+                    fillOpacity: palette.resolved == .light ? 0.22 : 0.40
                 )
-                .frame(height: 36)
+                .frame(height: 34)
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -217,74 +224,42 @@ struct TodayWidgetView: View {
 
                 Spacer(minLength: 8)
 
-                VStack(spacing: 0) {
-                    todayRow(
-                        label: "New customers",
-                        value: CurrencyFormatter.formatCount(snapshot.newCustomers),
-                        palette: palette
-                    )
-                    rowDivider(palette: palette)
-                    todayRow(
-                        label: "Active trials",
-                        value: CurrencyFormatter.formatCount(snapshot.activeTrials),
-                        palette: palette
-                    )
-                    rowDivider(palette: palette)
-                    todayRow(
-                        label: "Active subs",
-                        value: CurrencyFormatter.formatCount(snapshot.activeSubscriptions),
-                        palette: palette
-                    )
-                    rowDivider(palette: palette)
-                    todayRow(
-                        label: "Revenue 28d",
-                        value: CurrencyFormatter.formatCompactCurrency(
-                            snapshot.totalRevenue28d,
-                            symbol: snapshot.currencySymbol
-                        ),
-                        palette: palette,
-                        emphasize: true
-                    )
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(RingMetric.metrics(for: snapshot)) { metric in
+                        LabeledRing(
+                            metric: metric,
+                            palette: palette,
+                            diameter: 42,
+                            lineWidth: 3.5,
+                            valueSize: 11.5
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
                 }
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 4) {
+                    Text("28d")
+                        .foregroundStyle(palette.tertiaryText)
+                    Text(CurrencyFormatter.formatCompactCurrency(
+                        snapshot.totalRevenue28d,
+                        symbol: snapshot.currencySymbol
+                    ))
+                    .foregroundStyle(palette.pillStyle(for: .positive).text)
+                    Spacer(minLength: 2)
+                    Text("\(CurrencyFormatter.formatCount(snapshot.newCustomers)) new")
+                        .foregroundStyle(palette.tertiaryText)
+                }
+                .font(.system(size: 10.5, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
 
                 Spacer(minLength: 0)
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
-    }
-
-    @ViewBuilder
-    private func todayRow(
-        label: String,
-        value: String,
-        palette: ThemePalette,
-        emphasize: Bool = false
-    ) -> some View {
-        HStack(spacing: 4) {
-            Text(label)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(palette.secondaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-
-            Spacer(minLength: 4)
-
-            Text(value)
-                .font(.system(size: 12.5, weight: emphasize ? .bold : .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(emphasize ? palette.pillStyle(for: .positive).text : palette.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .padding(.vertical, 5.5)
-    }
-
-    @ViewBuilder
-    private func rowDivider(palette: ThemePalette) -> some View {
-        Rectangle()
-            .fill(palette.divider)
-            .frame(height: 1)
     }
 }
 

@@ -13,6 +13,9 @@ final class MetricsStore {
 
     private enum DefaultsKey {
         static let appearanceMode = "indiemrr.appearanceMode"
+        static let showEdgeTab = "indiemrr.showEdgeTab"
+        static let goalAmount = "indiemrr.goalAmount"
+        static let edgeSide = "indiemrr.edgeSide"
     }
 
     private let keychain: any APIKeyStoring
@@ -43,6 +46,26 @@ final class MetricsStore {
         }
     }
 
+    /// Whether the always-on-screen edge tab is shown.
+    var showEdgeTab: Bool {
+        didSet { defaults.set(showEdgeTab, forKey: DefaultsKey.showEdgeTab) }
+    }
+
+    /// Monthly MRR goal for the MRR ring.
+    var goalAmount: Double {
+        didSet {
+            defaults.set(goalAmount, forKey: DefaultsKey.goalAmount)
+            snapshot.goalAmount = goalAmount
+            if !isDemoMode {
+                persistSnapshotAndReloadWidgets()
+            }
+        }
+    }
+
+    var edgeSide: EdgeSide {
+        didSet { defaults.set(edgeSide.rawValue, forKey: DefaultsKey.edgeSide) }
+    }
+
     var menuBarTitle: String? {
         guard snapshot.isConfigured else { return nil }
         return CurrencyFormatter.formatCompactCurrency(
@@ -71,12 +94,23 @@ final class MetricsStore {
         let savedAppearance = defaults.string(forKey: DefaultsKey.appearanceMode)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .automatic
         self.appearanceMode = savedAppearance
+        self.showEdgeTab = defaults.object(forKey: DefaultsKey.showEdgeTab) as? Bool ?? true
+        let savedGoal = defaults.object(forKey: DefaultsKey.goalAmount) as? Double
+        let initialGoal = GoalProgress.sanitizedGoal(
+            savedGoal ?? (isDemoMode ? DemoData.goalAmount : GoalProgress.defaultGoal)
+        )
+        self.goalAmount = initialGoal
+        self.edgeSide = defaults.string(forKey: DefaultsKey.edgeSide)
+            .flatMap(EdgeSide.init(rawValue:)) ?? .right
 
         if isDemoMode {
-            self.snapshot = DemoData.snapshot(appearanceMode: savedAppearance)
+            var demo = DemoData.snapshot(appearanceMode: savedAppearance)
+            demo.goalAmount = initialGoal
+            self.snapshot = demo
         } else {
             if var cached = snapshotStore.load() {
                 cached.appearanceMode = savedAppearance
+                cached.goalAmount = initialGoal
                 self.snapshot = cached
             } else {
                 self.snapshot = .unconfigured(appearanceMode: savedAppearance)
@@ -154,6 +188,7 @@ final class MetricsStore {
     func refresh(force: Bool = true) async {
         if isDemoMode {
             snapshot = DemoData.snapshot(appearanceMode: appearanceMode)
+            snapshot.goalAmount = goalAmount
             errorMessage = nil
             return
         }
@@ -274,6 +309,7 @@ final class MetricsStore {
     }
 
     private func persistSnapshotAndReloadWidgets() {
+        snapshot.goalAmount = goalAmount
         do {
             try snapshotStore.save(snapshot)
         } catch {
