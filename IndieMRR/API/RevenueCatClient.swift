@@ -1,5 +1,11 @@
 import Foundation
 
+struct MetricsFetchResult: Equatable, Sendable {
+    let projects: [ProjectMetrics]
+    /// Non-fatal problem summary (some keys/projects failed); nil when everything succeeded.
+    let warning: String?
+}
+
 struct RevenueCatClient: Sendable {
     private static let baseURL = URL(string: "https://api.revenuecat.com")!
     private static let maxPages = 10
@@ -34,46 +40,90 @@ struct RevenueCatClient: Sendable {
         return projects
     }
 
-    func fetchAllProjectMetrics(keys: [RevenueCatKeyEntry]) async throws -> [ProjectMetrics] {
+    /// Aggregates every project reachable with the given keys. A key (or project) that fails does not
+    /// discard the others: the failure is summarized in `warning`. Throws only if nothing succeeded
+    /// (or on cancellation).
+    func fetchAllProjectMetrics(keys: [RevenueCatKeyEntry]) async throws -> MetricsFetchResult {
         var pairs: [(project: RevenueCatProject, secretKey: String)] = []
         var seenProjectIDs: Set<String> = []
+        var failures: [Error] = []
 
         for entry in keys {
             let key = entry.trimmedSecretKey
             guard !key.isEmpty else { continue }
-            let projects = try await fetchProjects(secretKey: key)
-            for project in projects where seenProjectIDs.insert(project.id).inserted {
-                pairs.append((project: project, secretKey: key))
+            do {
+                let projects = try await fetchProjects(secretKey: key)
+                for project in projects where seenProjectIDs.insert(project.id).inserted {
+                    pairs.append((project: project, secretKey: key))
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try Task.checkCancellation()
+                failures.append(error)
             }
         }
 
-        guard !pairs.isEmpty else { return [] }
+        guard !pairs.isEmpty else {
+            if let first = failures.first { throw first }
+            return MetricsFetchResult(projects: [], warning: nil)
+        }
 
-        return try await withThrowingTaskGroup(of: ProjectMetrics.self) { group in
-            var results: [ProjectMetrics] = []
+        let outcomes = await withTaskGroup(of: Result<ProjectMetrics, Error>.self) { group in
+            var results: [Result<ProjectMetrics, Error>] = []
             results.reserveCapacity(pairs.count)
 
             var iterator = pairs.makeIterator()
             var inFlight = 0
 
-            while inFlight < Self.maxConcurrentOverviewFetches, let next = iterator.next() {
-                inFlight += 1
+            func add(_ next: (project: RevenueCatProject, secretKey: String)) {
                 group.addTask {
-                    try await self.fetchOverview(project: next.project, secretKey: next.secretKey)
-                }
-            }
-
-            while let metric = try await group.next() {
-                results.append(metric)
-                if let next = iterator.next() {
-                    group.addTask {
-                        try await self.fetchOverview(project: next.project, secretKey: next.secretKey)
+                    do {
+                        return .success(try await self.fetchOverview(project: next.project, secretKey: next.secretKey))
+                    } catch {
+                        return .failure(error)
                     }
                 }
             }
 
+            while inFlight < Self.maxConcurrentOverviewFetches, let next = iterator.next() {
+                inFlight += 1
+                add(next)
+            }
+
+            while let outcome = await group.next() {
+                results.append(outcome)
+                if let next = iterator.next() { add(next) }
+            }
             return results
         }
+
+        try Task.checkCancellation()
+
+        var metrics: [ProjectMetrics] = []
+        for outcome in outcomes {
+            switch outcome {
+            case .success(let metric): metrics.append(metric)
+            case .failure(let error):
+                if error is CancellationError { throw error }
+                failures.append(error)
+            }
+        }
+
+        guard !metrics.isEmpty else {
+            if let first = failures.first { throw first }
+            return MetricsFetchResult(projects: [], warning: nil)
+        }
+        return MetricsFetchResult(projects: metrics, warning: Self.warningSummary(for: failures))
+    }
+
+    /// e.g. "2 keys failed: API key lacks charts_metrics:overview:read permission." Never includes keys.
+    private static func warningSummary(for failures: [Error]) -> String? {
+        guard !failures.isEmpty else { return nil }
+        var seen: Set<String> = []
+        let messages = failures.map { $0.localizedDescription }.filter { seen.insert($0).inserted }
+        let noun = failures.count == 1 ? "key failed" : "keys failed"
+        return "\(failures.count) \(noun): " + messages.joined(separator: " ")
     }
 
     func fetchProjects(secretKey: String) async throws -> [RevenueCatProject] {

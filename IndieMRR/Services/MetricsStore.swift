@@ -211,7 +211,8 @@ final class MetricsStore {
 
         do {
             let now = Date()
-            let projectMetrics = try await client.fetchAllProjectMetrics(keys: loadedKeys)
+            let fetched = try await client.fetchAllProjectMetrics(keys: loadedKeys)
+            let projectMetrics = fetched.projects
             let updatedHistory: MRRHistoryData
             do {
                 updatedHistory = try historyStore.record(projects: projectMetrics, on: now)
@@ -225,11 +226,11 @@ final class MetricsStore {
                 history: updatedHistory,
                 appearanceMode: appearanceMode,
                 asOf: now,
-                lastError: nil
+                lastError: fetched.warning
             )
 
             snapshot = nextSnapshot
-            errorMessage = nil
+            errorMessage = fetched.warning
             persistSnapshotAndReloadWidgets()
         } catch {
             Self.logger.error("RevenueCat refresh failed: \(error.localizedDescription, privacy: .public)")
