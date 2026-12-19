@@ -5,6 +5,7 @@ struct IndieMRRApp: App {
     @State private var store = MetricsStore()
 
     init() {
+        KeysImporter.runIfRequested()
         SnapshotExporter.runIfRequested()
     }
 
